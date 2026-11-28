@@ -5,7 +5,7 @@ import { AuthContext, type User } from './authContext';
 interface AuthResponse {
   success: true;
   message: string;
-  data: { user: User; accessToken: string };
+  data: { user: User; accessToken: string; refreshToken?: string };
 }
 
 function getTokenExpiry(token: string): number | undefined {
@@ -30,16 +30,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(() => {
     if (refreshInFlight.current) return refreshInFlight.current;
 
-    const request = apiRequest<AuthResponse>('/auth/refresh', { method: 'POST' })
+    const storedRefreshToken = localStorage.getItem('boardly_refresh_token');
+    const headers: Record<string, string> = {};
+    if (storedRefreshToken) {
+      headers['x-refresh-token'] = storedRefreshToken;
+    }
+
+    const request = apiRequest<AuthResponse>('/auth/refresh', { method: 'POST', headers })
       .then((result) => {
         setUser(result.data.user);
         setAccessToken(result.data.accessToken);
+        if (result.data.refreshToken) {
+          localStorage.setItem('boardly_refresh_token', result.data.refreshToken);
+        }
         return result.data.accessToken;
       })
       .catch((error: unknown) => {
         if (error instanceof ApiRequestError && error.status === 401) {
           setUser(null);
           setAccessToken(null);
+          localStorage.removeItem('boardly_refresh_token');
         }
         throw error;
       })
@@ -102,6 +112,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setUser(result.data.user);
     setAccessToken(result.data.accessToken);
+    if (result.data.refreshToken) {
+      localStorage.setItem('boardly_refresh_token', result.data.refreshToken);
+    }
   }, []);
 
   const register = useCallback(async (name: string, email: string, password: string) => {
@@ -111,10 +124,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setUser(result.data.user);
     setAccessToken(result.data.accessToken);
+    if (result.data.refreshToken) {
+      localStorage.setItem('boardly_refresh_token', result.data.refreshToken);
+    }
   }, []);
 
   const logout = useCallback(async () => {
-    await apiRequest<{ success: true }>('/auth/logout', { method: 'POST' }, accessToken ?? undefined);
+    const storedRefreshToken = localStorage.getItem('boardly_refresh_token');
+    const headers: Record<string, string> = {};
+    if (storedRefreshToken) {
+      headers['x-refresh-token'] = storedRefreshToken;
+    }
+    await apiRequest<{ success: true }>('/auth/logout', { method: 'POST', headers }, accessToken ?? undefined);
+    localStorage.removeItem('boardly_refresh_token');
     setUser(null);
     setAccessToken(null);
   }, [accessToken]);
