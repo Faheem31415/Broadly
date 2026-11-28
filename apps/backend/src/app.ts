@@ -10,6 +10,12 @@ app.disable('x-powered-by');
 app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+
+// Public health checks (accessible both at /health and /api/health)
+app.get('/health', (_req, res) => {
+  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
 app.use('/api', apiRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);
