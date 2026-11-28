@@ -33,9 +33,9 @@ Browser
 
 | | URL |
 |---|---|
-| **Frontend** | https://trello-tawny-rho.vercel.app |
-| **Backend API** | https://taskboard-api.onrender.com/api/health |
-| **GitHub** | https://github.com/SyeedBilal/Trello |
+| **Frontend** | https://trello-frontend-five.vercel.app |
+| **Backend API** | https://taskboard-api-o43g.onrender.com/api/health |
+| **GitHub** | https://github.com/Faheem31415/Trello |
 
 ## Project layout
 
