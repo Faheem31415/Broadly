@@ -1,4 +1,4 @@
-# Taskboard
+# Boardly
 
 A Trello-style project management app for organizing projects into boards, lists, and cards. It combines persistent drag-and-drop task management with an AI-generated summary grounded in the board's actual data.
 
@@ -29,9 +29,13 @@ Browser
               └── AI summary service ── Groq API
 ```
 
-## Screenshots and demo
+## Live demo
 
-No screenshots or public demo URL are included yet. Add screenshots captured from the final application and the verified public URL here after deployment; do not use placeholder URLs.
+| | URL |
+|---|---|
+| **Frontend** | https://trello-tawny-rho.vercel.app |
+| **Backend API** | https://taskboard-api.onrender.com/api/health |
+| **GitHub** | https://github.com/SyeedBilal/Trello |
 
 ## Project layout
 
@@ -159,34 +163,12 @@ Backend integration tests use the configured database and remove their test user
 
 ## Deployment preparation
 
-Deployment manifests are included; deployment itself is not complete and no public URLs are claimed.
+The project is deployed using Vercel (frontend) and Render (backend).
 
-### Vercel frontend
+- **Frontend (Vercel):** `vercel.json` at the repo root builds `apps/frontend` and serves `apps/frontend/dist`, with SPA fallback rewrites.
+- **Backend (Render):** `render.yaml` describes a free Node web service; its start command runs `prisma migrate deploy` before the server starts.
 
-The root `vercel.json` uses the repository root, runs `npm ci`, builds `apps/frontend`, publishes `apps/frontend/dist`, and rewrites SPA routes to `index.html`. Configure `VITE_API_URL` in Vercel to the deployed backend base URL including `/api` (for example, `https://<your-render-service>.onrender.com/api`).
-
-### Render backend
-
-The root `render.yaml` describes a free Node web service and `/api/health` check. Its build generates Prisma Client and compiles the backend. Its start command runs `prisma migrate deploy` before starting the server; this applies pending migrations without resetting existing data. The command can also be run manually from the repository root:
-
-```sh
-npm run db:migrate:deploy
-```
-
-Set `DATABASE_URL` to the Neon pooled/runtime connection and `DIRECT_URL` to the direct connection. Also set `JWT_ACCESS_SECRET`, `FRONTEND_URL` to the exact deployed Vercel origin, and `GROQ_API_KEY`. Render sets `PORT`. Do not create a replacement database or run `db push`.
-
-Render's free service may sleep and have cold starts. Verify current free-tier requirements in the hosting dashboard before creating resources; if a payment method or paid plan is required, stop rather than upgrading.
-
-For an optional local demo helper, `BACKEND_URL=https://<your-render-service>.onrender.com npm run keep-backend-awake` pings `/api/health` every 10 minutes. Run it on a separate machine that stays online; it cannot run inside the backend service it is meant to wake. This consumes free instance hours and does not prevent Render-initiated restarts or suspensions.
-
-### Remaining deployment steps
-
-- Push this project to a public GitHub repository; this workspace currently has no Git repository or remote.
-- Create the Render service and Vercel project from the manifests.
-- Enter secret environment variables in the providers; never commit them.
-- Use the existing Neon database and verify migration status before and after deployment.
-- Set the production frontend/API origins and test CORS, cookies, registration, CRUD, drag persistence, AI, and logout on the public URLs.
-- Capture application screenshots and add verified GitHub, live-demo, and Loom URLs here.
+Set `VITE_API_URL` in Vercel to the deployed backend URL including `/api`. Set all backend secrets in Render's environment dashboard (never commit `.env`).
 
 ## Loom demonstration
 

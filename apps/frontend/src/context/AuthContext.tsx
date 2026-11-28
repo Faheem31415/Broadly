@@ -1,18 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiRequestError, apiRequest, registerAccessTokenRefresher } from '../services/api';
+import { AuthContext, type User } from './authContext';
 
-export interface User { id: string; name: string; email: string }
-interface AuthResponse { success: true; message: string; data: { user: User; accessToken: string } }
-interface AuthContextValue {
-  user: User | null;
-  accessToken: string | null;
-  loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
+interface AuthResponse {
+  success: true;
+  message: string;
+  data: { user: User; accessToken: string };
 }
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 function getTokenExpiry(token: string): number | undefined {
   try {
@@ -36,8 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(() => {
     if (refreshInFlight.current) return refreshInFlight.current;
 
-    let request: Promise<string>;
-    request = apiRequest<AuthResponse>('/auth/refresh', { method: 'POST' })
+    const request = apiRequest<AuthResponse>('/auth/refresh', { method: 'POST' })
       .then((result) => {
         setUser(result.data.user);
         setAccessToken(result.data.accessToken);
@@ -58,20 +51,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return request;
   }, []);
 
-  const restoreSession = useCallback(async () => {
-    try {
-      await refreshSession();
-    } catch (error) {
-      if (!(error instanceof ApiRequestError && error.status === 401)) {
-        console.error('Unable to restore the session', error);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [refreshSession]);
-
   useEffect(() => registerAccessTokenRefresher(refreshSession), [refreshSession]);
-  useEffect(() => { void restoreSession(); }, [restoreSession]);
+
+  useEffect(() => {
+    let active = true;
+    refreshSession()
+      .catch((error: unknown) => {
+        if (!(error instanceof ApiRequestError && error.status === 401)) {
+          console.error('Unable to restore the session', error);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [refreshSession]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -98,30 +95,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [accessToken, refreshSession]);
 
-  const login = async (email: string, password: string) => {
-    const result = await apiRequest<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+  const login = useCallback(async (email: string, password: string) => {
+    const result = await apiRequest<AuthResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
     setUser(result.data.user);
     setAccessToken(result.data.accessToken);
-  };
+  }, []);
 
-  const register = async (name: string, email: string, password: string) => {
-    const result = await apiRequest<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) });
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    const result = await apiRequest<AuthResponse>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    });
     setUser(result.data.user);
     setAccessToken(result.data.accessToken);
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await apiRequest<{ success: true }>('/auth/logout', { method: 'POST' }, accessToken ?? undefined);
     setUser(null);
     setAccessToken(null);
-  };
+  }, [accessToken]);
 
-  const value = useMemo(() => ({ user, accessToken, loading, login, register, logout }), [user, accessToken, loading]);
+  const value = useMemo(
+    () => ({ user, accessToken, loading, login, register, logout }),
+    [user, accessToken, loading, login, register, logout],
+  );
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth must be used within AuthProvider');
-  return context;
 }

@@ -68,11 +68,22 @@ export async function reorderCards(boardId: string, userId: string, items: CardR
   if (lists.length !== listIds.length) throw new AppError(404, 'List not found');
   if (cards.length !== cardIds.length) throw new AppError(404, 'Card not found');
 
+  const affectedListIds = [...new Set([
+    ...cards.map((card) => card.listId),
+    ...items.map((item) => item.listId),
+  ])];
+
   await prisma.$transaction(async (tx) => {
-    for (let index = 0; index < items.length; index += 1) {
+    const affectedCards = await tx.card.findMany({
+      where: { listId: { in: affectedListIds } },
+      orderBy: [{ listId: 'asc' }, { position: 'asc' }],
+      select: { id: true },
+    });
+
+    for (let index = 0; index < affectedCards.length; index += 1) {
       await tx.card.update({
-        where: { id: items[index]!.cardId },
-        data: { position: -index - 1 },
+        where: { id: affectedCards[index]!.id },
+        data: { position: index - affectedCards.length },
       });
     }
 
@@ -82,11 +93,6 @@ export async function reorderCards(boardId: string, userId: string, items: CardR
         data: { listId: item.listId, position: item.position },
       });
     }
-
-    const affectedListIds = [...new Set([
-      ...cards.map((card) => card.listId),
-      ...items.map((item) => item.listId),
-    ])];
 
     for (const listId of affectedListIds) {
       const remainingCards = await tx.card.findMany({

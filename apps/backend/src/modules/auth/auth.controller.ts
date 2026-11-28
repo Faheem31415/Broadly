@@ -2,7 +2,7 @@ import type { Response } from 'express';
 import type { AuthenticatedRequest } from '../../middleware/authenticate.js';
 import { env } from '../../config/env.js';
 import { getUserById } from '../users/user.service.js';
-import { login, logout, refresh, register } from './auth.service.js';
+import { login, logout, refresh, refreshExpiryMs, register } from './auth.service.js';
 
 const cookieName = 'refresh_token';
 
@@ -12,9 +12,7 @@ export function setRefreshCookie(res: Response, token: string) {
     secure: env.NODE_ENV === 'production',
     sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
     path: '/api/auth',
-    maxAge: env.REFRESH_TOKEN_EXPIRES_IN.match(/^([0-9]+)d$/)
-      ? Number(env.REFRESH_TOKEN_EXPIRES_IN.slice(0, -1)) * 86400000
-      : 7 * 86400000,
+    maxAge: refreshExpiryMs(),
   });
 }
 

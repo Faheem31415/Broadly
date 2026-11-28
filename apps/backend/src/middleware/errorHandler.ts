@@ -12,7 +12,11 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     return;
   }
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-    res.status(409).json({ success: false, message: 'An account with this email already exists' });
+    const target = Array.isArray(error.meta?.target) ? error.meta.target : [];
+    const message = target.includes('email')
+      ? 'An account with this email already exists'
+      : 'A record with this value already exists';
+    res.status(409).json({ success: false, message });
     return;
   }
   console.error(error);

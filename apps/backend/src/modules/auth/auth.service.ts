@@ -11,11 +11,15 @@ export interface AuthResult {
   user: { id: string; name: string; email: string };
 }
 
-function refreshExpiry(): Date {
+export function refreshExpiryMs(): number {
   const match = env.REFRESH_TOKEN_EXPIRES_IN.match(/^([0-9]+)([dh])$/);
-  if (!match) return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  if (!match) return 7 * 24 * 60 * 60 * 1000;
   const amount = Number(match[1]);
-  return new Date(Date.now() + amount * (match[2] === 'd' ? 86400000 : 3600000));
+  return amount * (match[2] === 'd' ? 86400000 : 3600000);
+}
+
+function refreshExpiry(): Date {
+  return new Date(Date.now() + refreshExpiryMs());
 }
 
 function accessToken(userId: string): string {
