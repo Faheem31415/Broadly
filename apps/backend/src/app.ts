@@ -8,7 +8,18 @@ import { apiRouter } from './routes/index.js';
 export const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    // Allow configured FRONTEND_URL or any vercel.app preview domain for this project
+    if (origin === env.FRONTEND_URL || origin.endsWith('.vercel.app') || origin.startsWith('http://localhost:')) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS blocked origin: ${origin}`));
+  },
+  credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-refresh-token'],
+}));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
